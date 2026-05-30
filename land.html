@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>landschaft</title>
+<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+<base target="_blank">
+<link rel="stylesheet" type="text/css" href="./Qgis2threejs.css">
+<style type="text/css">
+#popup, #header, #layerpanel {
+  left: 36px;
+}
+/* Легенда ландшафтов */
+#land-legend {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 8px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11px;
+  z-index: 9999;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  text-align: left;
+  min-width: 350px;
+  max-width: 550px;
+  max-height: 27vh; 
+  overflow: hidden;
+}
+.legend-content {
+  padding: 15px 20px;
+  max-height: 24vh;
+  overflow-y: auto;
+}
+.legend-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: #222;
+  margin: 15px 0 10px 0;
+  text-align: center;
+  border-bottom: 2px solid #ddd;
+  padding-bottom: 5px;
+}
+.legend-title:first-child {
+  margin-top: 0;
+}
+.legend-item {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 6px;
+  line-height: 1.3;
+}
+.legend-color {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #888;
+  border-radius: 2px;
+  margin-right: 8px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.legend-item span {
+  word-break: break-word;
+  font-size: 10.5px;
+}
+/* Кнопка сворачивания */
+#toggleLegend {
+  width: 100%;
+  padding: 8px;
+  background: #f0f0f0;
+  border: none;
+  border-top: 1px solid #ddd;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+  transition: background 0.2s;
+}
+#toggleLegend:hover {
+  background: #e0e0e0;
+}
+/* Скрытая легенда */
+#land-legend.collapsed .legend-content {
+  display: none;
+}
+#land-legend.collapsed #toggleLegend {
+  border-top: none;
+}
+</style>
+<script src="./threejs/three.min.js"></script>
+<script src="./threejs/OrbitControls.js"></script>
+<script src="./threejs/ViewHelper.js"></script>
+<script src="./proj4js/proj4.js"></script>
+<script src="./Qgis2threejs.js"></script>
+</head>
+<body>
+<div id="view">
+  <div id="northarrow"></div>
+  <div id="navigation"></div>
+</div>
+
+<!-- popup -->
+<div id="popup">
+  <div id="closebtn">&times;</div>
+  <div id="popupbar"></div>
+  <div id="popupbody">
+    <div id="popupcontent"></div>
+
+    <!-- query result -->
+    <div id="queryresult">
+      <table id="qr_coords_table">
+        <caption>Clicked coordinates <div id="zoomtopoint" class="action-zoom zoombtn"></div></caption>
+        <tr><td id="qr_coords"></td></tr>
+      </table>
+
+      <table id="qr_layername_table">
+        <caption>Layer <div id="zoomtolayer" class="action-zoom zoombtn"></div></caption>
+        <tr><td id="qr_layername"></td></tr>
+      </table>
+
+      <table id="qr_attrs_table">
+        <caption>Attributes</caption>
+      </table>
+
+      <!-- camera actions and measure tool -->
+      <div id="orbitbtn" class="action-btn action-orbit">Orbit</div>
+      <div id="measurebtn" class="action-btn">Measure distance</div>
+    </div>
+
+    <!-- page info -->
+    <div id="pageinfo">
+      <h1>Current View URL</h1>
+      <div><input id="urlbox" type="text"></div>
+
+      <h1>Usage</h1>
+      <table id="usage">
+        <tr><td colspan="2" class="star">Mouse</td></tr>
+        <tr><td>Left button + Move</td><td>Orbit</td></tr>
+        <tr><td>Mouse Wheel</td><td>Zoom</td></tr>
+        <tr><td>Right button + Move</td><td>Pan</td></tr>
+
+        <tr><td colspan="2" class="star">Keys</td></tr>
+        <tr><td>Arrow keys</td><td>Move Horizontally</td></tr>
+        <tr><td>Shift + Arrow keys</td><td>Orbit</td></tr>
+        <tr><td>Ctrl + Arrow keys</td><td>Rotate</td></tr>
+        <tr><td>Shift + Ctrl + Up / Down</td><td>Zoom In / Out</td></tr>
+        <tr><td>L</td><td>Toggle Label Visibility</td></tr>
+        <tr><td>R</td><td>Start / Stop Orbit Animation</td></tr>
+        <tr><td>W</td><td>Wireframe Mode</td></tr>
+        <tr><td>Shift + R</td><td>Reset Camera Position</td></tr>
+        <tr><td>Shift + S</td><td>Save Image</td></tr>
+      </table>
+
+      <h1>About</h1>
+      <div id="about"><img src="./Qgis2threejs.png">
+        This page was made with <a href="https://www.qgis.org/">QGIS</a> and <a href="https://github.com/minorua/Qgis2threejs">Qgis2threejs</a> plugin (version 2.10).
+        <div>Powered by <a href="https://threejs.org/">three.js</a>
+        <span id="lib_proj4js"> and <a href="https://trac.osgeo.org/proj4js/">Proj4js</a></span>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- progress bar -->
+<div id="progress"><div id="progressbar"></div></div>
+
+<!-- menu -->
+<div id="toolbtns">
+  <div id="layerbtn"></div>
+  <div id="animbtn" class="hidden"></div>
+  <div id="infobtn"></div>
+</div>
+
+<!-- header and footer -->
+<div id="header"></div>
+<div id="footer"></div>
+
+<!-- layer panel -->
+<div id="layerpanel">
+  <div id="layerlist"></div>
+</div>
+
+<!-- animation -->
+<div id="narrativebox" class="ef1">
+  <div id="narbody">
+
+  </div>
+  <div id="nextbtn"></div>
+</div>
+
+<!-- Легенда ландшафтов (СВЁРНУТА ПО УМОЛЧАНИЮ) -->
+<div id="land-legend" class="collapsed">
+  <div class="legend-content">
+    
+    <!-- ВОДОРАЗДЕЛЬНОЕ УРОЧИЩЕ -->
+    <div class="legend-title">Водораздельное урочище</div>
+    
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fee2fc;"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fdcef7;"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fcb9f2;"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fa9bec;"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #f879e5;"></div>
+      <span>Разреженные лиственничники на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #ec56d6;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабонаклонных поверхностях</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #d634be;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #bd18a6;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #9b0c8e;"></div>
+      <span>Каменистые россыпи на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #7a0177;"></div>
+      <span>Каменистые россыпи на покатых склонах</span>
+    </div>
+
+    <!-- СКЛОНОВОЕ УРОЧИЩЕ -->
+    <div class="legend-title">Склоновое урочище</div>
+    
+    <div class="legend-item">
+      <div class="legend-color" style="background: #3ac597;"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на слабонаклонных поверхностях</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #2ca37b;"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #1d8160;"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #105f44;"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на сильнопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #4fc93c;"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #389c29;"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #267719;"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на сильнопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #1a600f;"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на крутых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fdfcdb;"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений на слабонаклонных поверхностях</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fdf890;"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #f6f322;"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #d1f322;"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений на сильнопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #a8ec14;"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений на крутых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #8fc610;"></div>
+      <span>Разреженные лиственничники на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #9aa90f;"></div>
+      <span>Разреженные лиственничники на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #af910e;"></div>
+      <span>Разреженные лиственничники на сильнопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #8a730b;"></div>
+      <span>Разреженные лиственничники на крутых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fdd0a2;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабонаклонных поверхностях</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fdae6b;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #fd8d3c;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #f16913;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на сильнопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #a63603;"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на крутых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #d2b198;"></div>
+      <span>Скалы с фрагментированным мохово-лишайниковым покровом и куртинами трав на крутых склонах</span>
+    </div>
+    <!-- НОВЫЕ: Каменистые россыпи в склоновом урочище -->
+    <div class="legend-item">
+      <div class="legend-color" style="background: #d9d9d9;"></div>
+      <span>Каменистые россыпи на слабопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #bdbdbd;"></div>
+      <span>Каменистые россыпи на покатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #969696;"></div>
+      <span>Каменистые россыпи на сильнопокатых склонах</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: #636363;"></div>
+      <span>Каменистые россыпи на крутых склонах</span>
+    </div>
+
+    <!-- ЛОЖБИННО-ОВРАЖНОЕ УРОЧИЩЕ -->
+    <div class="legend-title">Ложбинно-овражное урочище</div>
+    
+    <div class="legend-item">
+      <div class="legend-color" style="background-color: #e2d9f7; background-image: repeating-linear-gradient(-45deg, transparent, transparent 4px, #000 3px, #000 6px);"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса в днищах ложбин и долин временных водотоков</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background-color: #bcbceb; background-image: repeating-linear-gradient(-45deg, transparent, transparent 4px, #000 3px, #000 6px);"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений в днищах ложбин и долин временных водотоков</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background-color: #9ea0dc; background-image: repeating-linear-gradient(-45deg, transparent, transparent 4px, #000 3px, #000 6px);"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей в днищах ложбин и долин временных водотоков</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background-color: #837dc8; background-image: repeating-linear-gradient(-45deg, transparent, transparent 4px, #000 3px, #000 6px);"></div>
+      <span>Разреженные лиственничники в днищах ложбин и долин временных водотоков</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background-color: #6155b1; background-image: repeating-linear-gradient(-45deg, transparent, transparent 4px, #000 3px, #000 6px);"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями в днищах ложбин и долин временных водотоков</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background-color: #54278f; background-image: repeating-linear-gradient(-45deg, transparent, transparent 4px, #000 3px, #000 6px);"></div>
+      <span>Каменистые россыпи в днищах ложбин и долин временных водотоков</span>
+    </div>
+  </div>
+  
+  <button id="toggleLegend" onclick="toggleLegendFunc()">
+    ▼ Развернуть легенду
+  </button>
+</div>
+
+<script>
+// Функция сворачивания/разворачивания легенды
+function toggleLegendFunc() {
+  var legend = document.getElementById('land-legend');
+  var btn = document.getElementById('toggleLegend');
+  
+  legend.classList.toggle('collapsed');
+  
+  if (legend.classList.contains('collapsed')) {
+    btn.innerHTML = '▼ Развернуть легенду';
+  } else {
+    btn.innerHTML = '▲ Свернуть легенду';
+  }
+}
+
+Q3D.Config.coord.latlon = true;
+Q3D.Config.orthoCamera = true;
+Q3D.Config.localMode = true;
+Q3D.Config.northArrow.enabled = true;
+Q3D.Config.northArrow.color = 0x1f78b4;
+
+var container = document.getElementById("view"),
+    app = Q3D.application,
+    gui = Q3D.gui;
+
+app.init(container);
+
+// load the scene
+app.loadSceneFile("./data/land/scene.js", function (scene) {
+  app.start();
+  
+  // === ЦЕНТРОВКА И ОГРАНИЧЕНИЯ КАМЕРЫ ===
+  setTimeout(function() {
+      var box = new THREE.Box3().setFromObject(scene);
+      var center = box.getCenter(new THREE.Vector3());
+      var size = box.getSize(new THREE.Vector3());
+      var maxDim = Math.max(size.x, size.y, size.z);
+      
+      app.controls.target.copy(center);
+      app.camera.position.set(center.x, center.y + maxDim * 1.8, center.z + maxDim * 1.3);
+      app.camera.lookAt(center);
+      app.controls.update();
+      
+      app.controls.minDistance = maxDim * 0.4;
+      app.controls.maxDistance = maxDim * 5.5;
+      app.controls.maxPolarAngle = Math.PI * 0.48;
+      app.controls.update();
+      
+      console.log("✓ Camera adjusted for landscape view");
+  }, 800);
+  // ==========================================
+  
+}, function (scene) {
+  // all associated files have been loaded
+
+});
+</script>
+</body>
+</html>
