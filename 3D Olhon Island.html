@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Ольхон 3D</title>
+<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+<link rel="stylesheet" type="text/css" href="./Qgis2threejs.css">
+<style type="text/css">
+#layerpanel, #layerbtn, #animbtn, #infobtn { display: none !important; }
+#popup, #header { left: 36px; }
+
+/* Меню тем */
+#themeSelector {
+  position: fixed; top: 15px; right: 15px; z-index: 10000;
+  background: rgba(255,255,255,0.95); border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25); font-family: sans-serif;
+  overflow: hidden; min-width: 220px;
+}
+#themeSelectorHeader {
+  padding: 12px 16px; font-weight: 700; font-size: 14px; color: #333;
+  cursor: pointer; display: flex; justify-content: space-between;
+  border-bottom: 1px solid #eee; background: #f9f9f9;
+}
+#themeSelectorHeader:hover { background: #f0f0f0; }
+#themeSelectorContent { display: none; padding: 8px 0; }
+#themeSelectorContent.show { display: block; }
+.themeOption {
+  padding: 10px 16px; font-size: 13px; color: #444;
+  display: flex; align-items: center; text-decoration: none; transition: 0.2s; cursor: pointer;
+}
+.themeOption:hover { background: #e8f4f8; color: #1f78b4; }
+.themeOption.active { background: #d4edf7; color: #1f78b4; font-weight: 600; }
+.themeOption .icon {
+  display: inline-block; width: 16px; height: 16px; margin-right: 10px;
+  border-radius: 3px; flex-shrink: 0;
+}
+.themeOption[data-theme="plan"] .icon { background: #4a90e2; }
+.themeOption[data-theme="slope"] .icon { background: #f0821e; }
+.themeOption[data-theme="vegetation"] .icon { background: #2ecc71; }
+.themeOption[data-theme="land"] .icon { background: #9b59b6; }
+
+/* Легенда рельефа */
+#relief-legend {
+  display: none;
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.95); border-radius: 8px;
+  font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px;
+  z-index: 9999; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  text-align: center; max-width: 800px; overflow: hidden;
+}
+#relief-legend.show { display: block; }
+.legend-content { padding: 15px 25px; }
+.legend-section { margin-bottom: 12px; }
+.legend-section:last-child { margin-bottom: 0; }
+.legend-title { font-weight: 700; font-size: 13px; color: #222; margin-bottom: 8px; }
+#toggleReliefLegend {
+  width: 100%; padding: 8px; background: #f0f0f0; border: none;
+  border-top: 1px solid #ddd; cursor: pointer; font-size: 12px;
+  font-weight: 600; color: #333; transition: background 0.2s;
+}
+#toggleReliefLegend:hover { background: #e0e0e0; }
+#relief-legend.collapsed .legend-content { display: none; }
+#relief-legend.collapsed #toggleReliefLegend { border-top: none; }
+
+/* Легенда растительности */
+#veg-legend {
+  display: none;
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.95); border-radius: 8px;
+  font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px;
+  z-index: 9999; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  text-align: left; min-width: 300px; max-width: 500px; overflow: hidden;
+}
+#veg-legend.show { display: block; }
+#veg-legend .legend-content { padding: 15px 20px; max-height: 65vh; overflow-y: auto; }
+#veg-legend .legend-title { font-weight: 700; font-size: 14px; color: #222; margin-bottom: 10px; text-align: center; }
+#veg-legend .legend-item { display: flex; align-items: flex-start; margin-bottom: 8px; line-height: 1.4; }
+#veg-legend .legend-color {
+  width: 16px; height: 16px; border: 1px solid #888;
+  border-radius: 2px; margin-right: 10px; flex-shrink: 0; margin-top: 2px;
+}
+#veg-legend .legend-item span { word-break: break-word; }
+#toggleVegLegend {
+  width: 100%; padding: 8px; background: #f0f0f0; border: none;
+  border-top: 1px solid #ddd; cursor: pointer; font-size: 12px;
+  font-weight: 600; color: #333; transition: background 0.2s;
+}
+#toggleVegLegend:hover { background: #e0e0e0; }
+#veg-legend.collapsed .legend-content { display: none; }
+#veg-legend.collapsed #toggleVegLegend { border-top: none; }
+
+/* Легенда ландшафтов - КОМПАКТНАЯ С ПРОКРУТКОЙ */
+#land-legend {
+  display: none;
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: rgba(255,255,255,0.95); border-radius: 8px;
+  font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px;
+  z-index: 9999; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  text-align: left; min-width: 350px; max-width: 550px;
+  overflow: visible; /* Кнопка не обрезается */
+}
+#land-legend.show { display: block; }
+#land-legend .legend-content { 
+  padding: 15px 20px; 
+  max-height: 20vh; /* КОМПАКТНАЯ ВЫСОТА (около 150-200px) */
+  overflow-y: auto; /* Прокрутка внутри */
+}
+#land-legend .legend-title { font-weight: 700; font-size: 14px; color: #222; margin: 15px 0 10px 0; text-align: center; border-bottom: 2px solid #ddd; padding-bottom: 5px; }
+#land-legend .legend-title:first-child { margin-top: 0; }
+#land-legend .legend-item { display: flex; align-items: flex-start; margin-bottom: 6px; line-height: 1.3; }
+#land-legend .legend-color {
+  width: 16px; height: 16px; border: 1px solid #888;
+  border-radius: 2px; margin-right: 8px; flex-shrink: 0; margin-top: 2px;
+}
+#land-legend .legend-item span { word-break: break-word; font-size: 10.5px; }
+#toggleLandLegend {
+  width: 100%; padding: 8px; background: #f0f0f0; border: none;
+  border-top: 1px solid #ddd; cursor: pointer; font-size: 12px;
+  font-weight: 600; color: #333; transition: background 0.2s;
+}
+#toggleLandLegend:hover { background: #e0e0e0; }
+#land-legend.collapsed .legend-content { display: none; }
+#land-legend.collapsed #toggleLandLegend { border-top: none; }
+</style>
+<script src="./threejs/three.min.js"></script>
+<script src="./threejs/OrbitControls.js"></script>
+<script src="./threejs/ViewHelper.js"></script>
+<script src="./proj4js/proj4.js"></script>
+<script src="./Qgis2threejs.js"></script>
+</head>
+<body>
+<div id="view"><div id="northarrow"></div><div id="navigation"></div></div>
+<div id="popup"><div id="closebtn">&times;</div><div id="popupbar"></div><div id="popupbody">
+  <div id="popupcontent"></div><div id="queryresult">
+    <table id="qr_coords_table"><caption>Clicked coordinates <div id="zoomtopoint" class="action-zoom zoombtn"></div></caption><tr><td id="qr_coords"></td></tr></table>
+    <table id="qr_layername_table"><caption>Layer <div id="zoomtolayer" class="action-zoom zoombtn"></div></caption><tr><td id="qr_layername"></td></tr></table>
+    <table id="qr_attrs_table"><caption>Attributes</caption></table>
+    <div id="orbitbtn" class="action-btn action-orbit">Orbit</div>
+    <div id="measurebtn" class="action-btn">Measure distance</div>
+  </div>
+  <div id="pageinfo"><h1>Current View URL</h1><div><input id="urlbox" type="text"></div>
+    <h1>Usage</h1><table id="usage">
+      <tr><td colspan="2" class="star">Mouse</td></tr><tr><td>Left button + Move</td><td>Orbit</td></tr>
+      <tr><td>Mouse Wheel</td><td>Zoom</td></tr><tr><td>Right button + Move</td><td>Pan</td></tr>
+      <tr><td colspan="2" class="star">Keys</td></tr><tr><td>Arrow keys</td><td>Move Horizontally</td></tr>
+      <tr><td>Shift + Arrow keys</td><td>Orbit</td></tr><tr><td>Ctrl + Arrow keys</td><td>Rotate</td></tr>
+      <tr><td>Shift + Ctrl + Up / Down</td><td>Zoom In / Out</td></tr>
+      <tr><td>L</td><td>Toggle Label Visibility</td></tr><tr><td>R</td><td>Start / Stop Orbit Animation</td></tr>
+      <tr><td>W</td><td>Wireframe Mode</td></tr><tr><td>Shift + R</td><td>Reset Camera Position</td></tr>
+      <tr><td>Shift + S</td><td>Save Image</td></tr>
+    </table>
+    <h1>About</h1><div id="about"><img src="./Qgis2threejs.png">This page was made with <a href="https://www.qgis.org/">QGIS</a> and <a href="https://github.com/minorua/Qgis2threejs">Qgis2threejs</a>.<div>Powered by <a href="https://threejs.org/">three.js</a></div></div>
+  </div>
+</div></div>
+<div id="progress"><div id="progressbar"></div></div>
+<div id="toolbtns"><div id="layerbtn"></div><div id="animbtn" class="hidden"></div><div id="infobtn"></div></div>
+<div id="header"></div><div id="footer"></div>
+<div id="layerpanel"><div id="layerlist"></div></div>
+<div id="narrativebox" class="ef1"><div id="narbody"></div><div id="nextbtn"></div></div>
+
+<!-- МЕНЮ -->
+<div id="themeSelector">
+  <div id="themeSelectorHeader"><span>Логические блоки</span><span id="toggleArrow">▼</span></div>
+  <div id="themeSelectorContent">
+    <div class="themeOption" data-theme="plan" onclick="switchTheme('plan')"><span class="icon"></span>Планировочная ситуация</div>
+    <div class="themeOption" data-theme="slope" onclick="switchTheme('slope')"><span class="icon"></span>Рельеф</div>
+    <div class="themeOption" data-theme="vegetation" onclick="switchTheme('vegetation')"><span class="icon"></span>Растительность</div>
+    <div class="themeOption" data-theme="land" onclick="switchTheme('land')"><span class="icon"></span>Ландшафты</div>
+  </div>
+</div>
+
+<!-- Легенда рельефа -->
+<div id="relief-legend" class="collapsed">
+  <div class="legend-content">
+    <div class="legend-section">
+      <div class="legend-title">Крутизна склонов</div>
+      <div style="width:100%;max-width:760px;height:15px;display:flex;border:2px solid #444;border-radius:3px;overflow:hidden;margin:0 auto 8px;">
+        <div style="width:9%;background:#ffffd4"></div><div style="width:13%;background:#ffe19c"></div>
+        <div style="width:22%;background:#feb351"></div><div style="width:44%;background:#f0821e"></div>
+        <div style="width:12%;background:#cc560c"></div>
+      </div>
+      <div style="display:flex;width:100%;max-width:760px;margin:0 auto;position:relative;height:18px;">
+        <span style="position:absolute;left:0%;transform:translateX(-50%);font-weight:600;color:#333;font-size:10px;">0°</span>
+        <span style="position:absolute;left:9%;transform:translateX(-50%);font-weight:600;color:#333;font-size:10px;">2°</span>
+        <span style="position:absolute;left:22%;transform:translateX(-50%);font-weight:600;color:#333;font-size:10px;">5°</span>
+        <span style="position:absolute;left:44%;transform:translateX(-50%);font-weight:600;color:#333;font-size:10px;">10°</span>
+        <span style="position:absolute;left:88%;transform:translateX(-50%);font-weight:600;color:#333;font-size:10px;">20°</span>
+        <span style="position:absolute;left:100%;transform:translateX(-50%);font-weight:600;color:#333;font-size:10px;">&gt;20°</span>
+      </div>
+      <div style="margin-top:6px;font-size:10.5px;color:#555;line-height:1.4;">
+        &lt;2° слабонаклонные поверхности · 2-5° слабопокатые · 5-10° покатые · 10-20° сильнопокатые · &gt;20° крутые
+      </div>
+    </div>
+    <div style="border-top:1px solid #ddd;margin:10px 0;"></div>
+    <div class="legend-section">
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
+        <div style="width:16px;height:16px;background:#22997d;border:1px solid #888;border-radius:2px;"></div>
+        <span style="font-weight:600;color:#333;">Днища ложбин и долин временных водотоков</span>
+      </div>
+    </div>
+  </div>
+  <button id="toggleReliefLegend" onclick="toggleReliefLegend()">▼ Развернуть легенду</button>
+</div>
+
+<!-- Легенда растительности -->
+<div id="veg-legend" class="collapsed">
+  <div class="legend-content">
+    <div class="legend-title">Растительные сообщества</div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#33a455"></div>
+      <span>Сосновые и лиственнично-сосновые кустарниковые травяные леса</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#39ed72"></div>
+      <span>Лиственничные кустарниковые травяные леса пониженных местоположений</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#77ac22"></div>
+      <span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#a6f52e"></div>
+      <span>Разреженные степные лиственничные вейниково-разнотравные леса</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#fff2ae"></div>
+      <span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#fdbb78"></div>
+      <span>Скалы с фрагментированным мохово-лишайниковым покровом и куртинами трав</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background:#afafaf"></div>
+      <span>Каменистые россыпи</span>
+    </div>
+  </div>
+  <button id="toggleVegLegend" onclick="toggleVegLegend()">▼ Развернуть легенду</button>
+</div>
+
+<!-- Легенда ландшафтов -->
+<div id="land-legend" class="collapsed">
+  <div class="legend-content">
+    <div class="legend-title">Водораздельное урочище</div>
+    <div class="legend-item"><div class="legend-color" style="background:#fee2fc"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fdcef7"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fcb9f2"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fa9bec"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#f879e5"></div><span>Разреженные степные лиственничные вейниково-разнотравные леса на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#ec56d6"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабонаклонных поверхностях</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#d634be"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#bd18a6"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#9b0c8e"></div><span>Каменистые россыпи на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#7a0177"></div><span>Каменистые россыпи на покатых склонах</span></div>
+    
+    <div class="legend-title">Склоновое урочище</div>
+    <div class="legend-item"><div class="legend-color" style="background:#3ac597"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на слабонаклонных поверхностях</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#2ca37b"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#1d8160"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#105f44"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса на сильнопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#4fc93c"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#389c29"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#267719"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на сильнопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#1a600f"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей на крутых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fdfcdb"></div><span>Лиственничные кустарниковые травяные леса пониженных местоположений на слабонаклонных поверхностях</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fdf890"></div><span>Лиственничные кустарниковые травяные леса пониженных местоположений на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#f6f322"></div><span>Лиственничные кустарниковые травяные леса пониженных местоположений на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#d1f322"></div><span>Лиственничные кустарниковые травяные леса пониженных местоположений на сильнопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#a8ec14"></div><span>Лиственничные кустарниковые травяные леса пониженных местоположений на крутых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#8fc610"></div><span>Разреженные степные лиственничные вейниково-разнотравные леса на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#9aa90f"></div><span>Разреженные степные лиственничные вейниково-разнотравные леса на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#af910e"></div><span>Разреженные степные лиственничные вейниково-разнотравные леса на сильнопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#8a730b"></div><span>Разреженные степные лиственничные вейниково-разнотравные леса на крутых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fdd0a2"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабонаклонных поверхностях</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fdae6b"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#fd8d3c"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#f16913"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на сильнопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#a63603"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями на крутых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#d2b198"></div><span>Скалы с фрагментированным мохово-лишайниковым покровом и куртинами трав на крутых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#d9d9d9"></div><span>Каменистые россыпи на слабопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#bdbdbd"></div><span>Каменистые россыпи на покатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#969696"></div><span>Каменистые россыпи на сильнопокатых склонах</span></div>
+    <div class="legend-item"><div class="legend-color" style="background:#636363"></div><span>Каменистые россыпи на крутых склонах</span></div>
+    
+    <div class="legend-title">Ложбинно-овражное урочище</div>
+    <div class="legend-item"><div class="legend-color" style="background-color:#e2d9f7;background-image:repeating-linear-gradient(-45deg,transparent,transparent 4px,#000 3px,#000 6px)"></div><span>Сосновые и лиственнично-сосновые кустарниковые травяные леса в днищах ложбин и долин временных водотоков</span></div>
+    <div class="legend-item"><div class="legend-color" style="background-color:#bcbceb;background-image:repeating-linear-gradient(-45deg,transparent,transparent 4px,#000 3px,#000 6px)"></div><span>Лиственничные кустарниковые травяные леса пониженных местоположений в днищах ложбин и долин временных водотоков</span></div>
+    <div class="legend-item"><div class="legend-color" style="background-color:#9ea0dc;background-image:repeating-linear-gradient(-45deg,transparent,transparent 4px,#000 3px,#000 6px)"></div><span>Лиственничные и сосново-лиственничные вейниково-разнотравные леса местами в сочетании с остепненными лиственничниками и участками степей в днищах ложбин и долин временных водотоков</span></div>
+    <div class="legend-item"><div class="legend-color" style="background-color:#837dc8;background-image:repeating-linear-gradient(-45deg,transparent,transparent 4px,#000 3px,#000 6px)"></div><span>Разреженные степные лиственничные вейниково-разнотравные леса в днищах ложбин и долин временных водотоков</span></div>
+    <div class="legend-item"><div class="legend-color" style="background-color:#6155b1;background-image:repeating-linear-gradient(-45deg,transparent,transparent 4px,#000 3px,#000 6px)"></div><span>Типчаковые и мятликовые иногда смешанные мелкодерновиннозлаковые степи в сочетании с зарослями степных кустарников, ареалами редколесий из сосны и лиственницы, либо одиночно стоящими деревьями в днищах ложбин и долин временных водотоков</span></div>
+    <div class="legend-item"><div class="legend-color" style="background-color:#54278f;background-image:repeating-linear-gradient(-45deg,transparent,transparent 4px,#000 3px,#000 6px)"></div><span>Каменистые россыпи в днищах ложбин и долин временных водотоков</span></div>
+  </div>
+  <!-- КНОПКА СВЁРТЫВАНИЯ -->
+  <button id="toggleLandLegend" onclick="toggleLandLegend()">▼ Развернуть легенду</button>
+</div>
+
+<script>
+// Функция переключения тем
+function switchTheme(theme) {
+  window.location.hash = theme;
+  location.reload();
+}
+
+// Сворачивание легенд
+function toggleReliefLegend() {
+  var legend = document.getElementById('relief-legend');
+  var btn = document.getElementById('toggleReliefLegend');
+  legend.classList.toggle('collapsed');
+  btn.innerHTML = legend.classList.contains('collapsed') ? '▼ Развернуть легенду' : '▲ Свернуть легенду';
+}
+
+function toggleVegLegend() {
+  var legend = document.getElementById('veg-legend');
+  var btn = document.getElementById('toggleVegLegend');
+  legend.classList.toggle('collapsed');
+  btn.innerHTML = legend.classList.contains('collapsed') ? '▼ Развернуть легенду' : '▲ Свернуть легенду';
+}
+
+function toggleLandLegend() {
+  var legend = document.getElementById('land-legend');
+  var btn = document.getElementById('toggleLandLegend');
+  legend.classList.toggle('collapsed');
+  btn.innerHTML = legend.classList.contains('collapsed') ? '▼ Развернуть легенду' : '▲ Свернуть легенду';
+}
+
+// Получаем текущую тему из URL
+var currentTheme = window.location.hash.replace('#', '') || 'plan';
+
+// Подсветка активного пункта
+document.querySelectorAll('.themeOption').forEach(function(el) {
+  if (el.dataset.theme === currentTheme) el.classList.add('active');
+});
+
+// Показ нужной легенды
+if (currentTheme === 'slope') {
+  document.getElementById('relief-legend').classList.add('show');
+} else if (currentTheme === 'vegetation') {
+  document.getElementById('veg-legend').classList.add('show');
+} else if (currentTheme === 'land') {
+  document.getElementById('land-legend').classList.add('show');
+}
+
+// Меню
+var header = document.getElementById("themeSelectorHeader");
+var content = document.getElementById("themeSelectorContent");
+var arrow = document.getElementById("toggleArrow");
+header.onclick = function(e) {
+  e.stopPropagation();
+  content.classList.toggle("show");
+  arrow.textContent = content.classList.contains("show") ? "▲" : "▼";
+};
+document.onclick = function(e) {
+  if (!e.target.closest("#themeSelector")) {
+    content.classList.remove("show");
+    arrow.textContent = "▼";
+  }
+};
+
+// Конфигурация сцен (ВОССТАНОВЛЕНО: центровка + ограничения вращения)
+var scenesConfig = {
+  'plan': { file: './data/plan/scene.js', yOff: 1.5, zOff: 1.2, minD: 0.5, maxD: 5.0 },
+  'slope': { file: './data/slope/scene.js', yOff: 2.0, zOff: 1.5, minD: 0.5, maxD: 6.0 },
+  'vegetation': { file: './data/veg/scene.js', yOff: 1.8, zOff: 1.3, minD: 0.4, maxD: 5.5 },
+  'land': { file: './data/land/scene.js', yOff: 1.8, zOff: 1.3, minD: 0.4, maxD: 5.5 }
+};
+
+Q3D.Config.coord.latlon = true;
+Q3D.Config.orthoCamera = true;
+Q3D.Config.localMode = true;
+Q3D.Config.northArrow.enabled = true;
+Q3D.Config.northArrow.color = 0x1f78b4;
+
+var container = document.getElementById("view");
+var app = Q3D.application;
+app.init(container);
+
+var config = scenesConfig[currentTheme];
+if (config) {
+  app.loadSceneFile(config.file, function(scene) {
+    app.start();
+    setTimeout(function() {
+      var box = new THREE.Box3().setFromObject(scene);
+      var center = box.getCenter(new THREE.Vector3());
+      var size = box.getSize(new THREE.Vector3());
+      var maxDim = Math.max(size.x, size.y, size.z);
+      
+      app.controls.target.copy(center);
+      app.camera.position.set(center.x, center.y + maxDim * config.yOff, center.z + maxDim * config.zOff);
+      app.camera.lookAt(center);
+      app.controls.update();
+      
+      app.controls.minDistance = maxDim * config.minD;
+      app.controls.maxDistance = maxDim * config.maxD;
+      app.controls.maxPolarAngle = Math.PI * 0.48;
+      app.controls.update();
+      
+      console.log("✓ Camera adjusted for", currentTheme);
+    }, 800);
+  });
+}
+</script>
+</body>
+</html>
