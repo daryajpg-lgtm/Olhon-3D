@@ -358,11 +358,13 @@ document.onclick = function(e) {
 
 // Конфигурация сцен (ВОССТАНОВЛЕНО: центровка + ограничения вращения)
 var scenesConfig = {
-  'plan': { file: './data/plan/scene.js', yOff: 3000.0, zOff: 2400.0, minD: 0.5, maxD: 5.0 },
-  'slope': { file: './data/slope/scene.js', yOff: 3000.0, zOff: 2350.0, minD: 0.5, maxD: 6.0 },
-  'vegetation': { file: './data/veg/scene.js', yOff: 3000.0, zOff: 2080.0, minD: 0.4, maxD: 5.5 },
-  'land': { file: './data/land/scene.js', yOff: 3000.0, zOff: 2080.0, minD: 0.4, maxD: 5.5 }
+  'plan': { file: './data/plan/scene.js', yOff: 1.5, zOff: 1.2, minD: 0.5, maxD: 5.0 },
+  'slope': { file: './data/slope/scene.js', yOff: 2.0, zOff: 1.5, minD: 0.5, maxD: 6.0 },
+  'vegetation': { file: './data/veg/scene.js', yOff: 1.8, zOff: 1.3, minD: 0.4, maxD: 5.5 },
+  'land': { file: './data/land/scene.js', yOff: 1.8, zOff: 1.3, minD: 0.4, maxD: 5.5 }
 };
+
+Q3D.Config.orthoCamera = false
 
 Q3D.Config.coord.latlon = true;
 Q3D.Config.orthoCamera = true;
